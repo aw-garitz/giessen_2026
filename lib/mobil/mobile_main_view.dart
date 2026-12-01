@@ -5,7 +5,6 @@ import 'mobile_karte_view.dart';
 import 'mobile_liste_view.dart';
 
 import '../funktionen/fn_allgemein.dart';
-import '../profil_service.dart';
 import '../funktionen/offline_sync_service.dart';
 
 class MobileMainView extends StatefulWidget {
@@ -39,74 +38,6 @@ class _MobileMainViewState extends State<MobileMainView> {
     _ladeGespeichertesKFZ();
     _ladeOfflineCount();
     _startAutoSync();
-    _checkPasswordChange();
-  }
-
-  Future<void> _checkPasswordChange() async {
-    // Kurz warten, damit der View geladen ist
-    await Future.delayed(const Duration(milliseconds: 500));
-    final profil = await ProfilService.ladeProfil();
-    if (profil != null && profil['muss_passwort_aendern'] == true) {
-      if (mounted) _showPasswordChangeDialog();
-    }
-  }
-
-  void _showPasswordChangeDialog() {
-    final pwController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    showDialog(
-      context: context,
-      barrierDismissible: false, // Nutzer darf nicht abbrechen
-      builder: (ctx) => AlertDialog(
-        title: const Text("Passwort ändern"),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Ihr Administrator hat ein vorläufiges Passwort vergeben. Bitte setzen Sie ein neues Passwort."),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: pwController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: "Neues Passwort",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (val) => (val == null || val.length < 6) 
-                    ? "Mindestens 6 Zeichen" 
-                    : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () async {
-              if (formKey.currentState!.validate()) {
-                final success = await ProfilService.passwortAendern(pwController.text.trim());
-                if (success) {
-                  if (mounted) {
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Passwort erfolgreich geändert ✅")),
-                    );
-                  }
-                } else {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Fehler beim Ändern des Passworts")),
-                    );
-                  }
-                }
-              }
-            },
-            child: const Text("SPEICHERN"),
-          ),
-        ],
-      ),
-    );
   }
 
   @override

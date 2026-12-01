@@ -27,7 +27,7 @@ class _MobileKarteViewState extends State<MobileKarteView> {
   List<dynamic> _alleAusfuehrungen = [];
   List<dynamic> _gefilterteAusfuehrungen = [];
   bool _isLoading = false;
-  bool _showSatellite = true;
+  int _mapMode = 0;
 
   @override
   void initState() {
@@ -185,22 +185,33 @@ class _MobileKarteViewState extends State<MobileKarteView> {
             initialZoom: 15,
           ),
           children: [
-            if (_showSatellite) ...[
+            if (_mapMode == 0)
+              TileLayer(
+                urlTemplate:
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.deinefirma.giessapp',
+              )
+            else ...[
               TileLayer(
                 urlTemplate:
                     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.deinefirma.giessapp',
               ),
               TileLayer(
                 urlTemplate:
-                    'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png',
-                subdomains: const ['a', 'b', 'c', 'd'],
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Reference_Overlay/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.deinefirma.giessapp',
               ),
-            ] else
-              TileLayer(
-                urlTemplate:
-                    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-                subdomains: const ['a', 'b', 'c', 'd'],
-              ),
+              if (_mapMode == 2)
+                Opacity(
+                  opacity: 0.50,
+                  child: TileLayer(
+                    urlTemplate:
+                        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                    userAgentPackageName: 'com.deinefirma.giessapp',
+                  ),
+                ),
+            ],
             MarkerClusterLayerWidget(
               options: MarkerClusterLayerOptions(
                 maxClusterRadius: 45,
@@ -236,9 +247,11 @@ class _MobileKarteViewState extends State<MobileKarteView> {
           child: FloatingActionButton(
             mini: true,
             backgroundColor: Colors.white,
-            onPressed: () => setState(() => _showSatellite = !_showSatellite),
+            onPressed: () => setState(() => _mapMode = (_mapMode + 1) % 3),
             child: Icon(
-              _showSatellite ? Icons.map : Icons.layers,
+              _mapMode == 0
+                  ? Icons.map
+                  : (_mapMode == 1 ? Icons.satellite_alt : Icons.layers),
               color: Colors.blue[800],
             ),
           ),

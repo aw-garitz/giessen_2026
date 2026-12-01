@@ -30,11 +30,12 @@ class _OrteViewState extends State<OrteView> {
 
   final LatLng _badKissingenZentrum = const LatLng(50.1992, 10.0781);
 
-  final String _streetUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  final String _streetUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
   final String _satelliteUrl =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-  final String _labelUrl =
-      'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png';
+  final String _referenceUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Reference_Overlay/MapServer/tile/{z}/{y}/{x}';
 
   @override
   void initState() {
@@ -335,13 +336,28 @@ class _OrteViewState extends State<OrteView> {
                         setState(() => _markerVorschau = point),
                   ),
                   children: [
-                    TileLayer(
-                      urlTemplate: _mapMode == 0 ? _streetUrl : _satelliteUrl,
-                    ),
-                    if (_mapMode == 2)
+                    if (_mapMode == 0)
                       TileLayer(
-                        urlTemplate: _labelUrl,
-                        subdomains: const ['a', 'b', 'c', 'd'],
+                        urlTemplate: _streetUrl,
+                        userAgentPackageName: 'com.deinefirma.giessapp',
+                      )
+                    else
+                      TileLayer(
+                        urlTemplate: _satelliteUrl,
+                        userAgentPackageName: 'com.deinefirma.giessapp',
+                      ),
+                    if (_mapMode == 1)
+                      TileLayer(
+                        urlTemplate: _referenceUrl,
+                        userAgentPackageName: 'com.deinefirma.giessapp',
+                      ),
+                    if (_mapMode == 2)
+                      Opacity(
+                        opacity: 0.50,
+                        child: TileLayer(
+                          urlTemplate: _streetUrl,
+                          userAgentPackageName: 'com.deinefirma.giessapp',
+                        ),
                       ),
                     MarkerLayer(
                       markers: [

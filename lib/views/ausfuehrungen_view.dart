@@ -27,7 +27,7 @@ class _AusfuehrungenViewState extends State<AusfuehrungenView> {
   String _selectedStadtteil = "Alle Stadtteile";
   String _selectedStatus = "Alle";
   String _searchQuery = "";
-  int _mapMode = 1;
+  int _mapMode = 2;
 
   final LatLng _badKissingen = const LatLng(50.2015, 10.0765);
 
@@ -415,9 +415,29 @@ class _AusfuehrungenViewState extends State<AusfuehrungenView> {
           mapController: _mapController,
           options: MapOptions(initialCenter: _badKissingen, initialZoom: 14.5),
           children: [
-            TileLayer(urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'),
-            if (_mapMode == 1)
-              TileLayer(urlTemplate: 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', subdomains: const ['a', 'b', 'c', 'd']),
+            if (_mapMode == 0)
+              TileLayer(
+                urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.deinefirma.giessapp',
+              )
+            else
+              TileLayer(
+                urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.deinefirma.giessapp',
+              ),
+            if (_mapMode == 1 || _mapMode == 2)
+              TileLayer(
+                urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Reference_Overlay/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.deinefirma.giessapp',
+              ),
+            if (_mapMode == 2)
+              Opacity(
+                opacity: 0.25,
+                child: TileLayer(
+                  urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                  userAgentPackageName: 'com.deinefirma.giessapp',
+                ),
+              ),
             MarkerLayer(
               markers: List.generate(_filteredData.length, (index) {
                 final item = _filteredData[index];
@@ -460,8 +480,13 @@ class _AusfuehrungenViewState extends State<AusfuehrungenView> {
           bottom: 20, right: 10,
           child: FloatingActionButton.small(
             backgroundColor: Colors.white,
-            onPressed: () => setState(() => _mapMode = _mapMode == 0 ? 1 : 0),
-            child: Icon(_mapMode == 1 ? Icons.map : Icons.satellite_alt, color: Colors.blue),
+            onPressed: () => setState(() => _mapMode = (_mapMode + 1) % 3),
+            child: Icon(
+              _mapMode == 0
+                  ? Icons.map
+                  : (_mapMode == 1 ? Icons.satellite_alt : Icons.layers),
+              color: Colors.blue,
+            ),
           ),
         ),
       ],

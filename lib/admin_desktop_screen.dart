@@ -6,7 +6,6 @@ import 'package:giessen_app/views/orte_view.dart';
 import 'package:giessen_app/views/strassen_view.dart';
 import 'package:giessen_app/views/taetigkeiten_view.dart';
 import 'package:giessen_app/views/mitarbeiter_view.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:excel/excel.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -389,19 +388,6 @@ class _AdminDesktopScreenState extends State<AdminDesktopScreen> {
                   label: const Text(
                     "Excel Export",
                     style: TextStyle(color: Colors.blue, fontSize: 14),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () async =>
-                      await Supabase.instance.client.auth.signOut(),
-                  icon: const Icon(
-                    Icons.logout,
-                    color: Colors.redAccent,
-                    size: 20,
-                  ),
-                  label: const Text(
-                    "Abmelden",
-                    style: TextStyle(color: Colors.redAccent, fontSize: 14),
                   ),
                 ),
               ],
