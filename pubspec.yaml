@@ -27,6 +27,8 @@ dependencies:
   share_plus: ^10.0.2
   intl: ^0.20.2
   uuid: ^4.5.1
+  file_picker: ^11.0.3
+  image_picker: 1.2.2
 
 dev_dependencies:
   flutter_test:

@@ -31,6 +31,7 @@ class GiesAppLogik {
           id,
           beendet,
           auftragsnummer,
+          fotos,
           orte (
             id, beschreibung_genau, hausnummer, latitude, longitude,
             strassen:strasse_id (name, stadtteil)
@@ -178,7 +179,9 @@ class GiesAppLogik {
       // Wenn ja, planen wir keine neuen Termine.
       final bool isBeendet = ausfuehrung['massnahmen']?['beendet'] ?? false;
       if (isBeendet) {
-        debugPrint("🛑 Maßnahme $massnahmeId ist als beendet markiert. Keine Neuplanung.");
+        debugPrint(
+          "🛑 Maßnahme $massnahmeId ist als beendet markiert. Keine Neuplanung.",
+        );
         return;
       }
 

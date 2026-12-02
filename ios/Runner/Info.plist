@@ -6,6 +6,10 @@
 	<string>Diese App benötigt Zugriff auf deinen Standort, um die Position der Bäume zu erfassen.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>Diese App benötigt Zugriff auf deinen Standort, um die Position der Bäume zu erfassen.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Die Kamera wird verwendet, um Fotos zu einer Maßnahme hinzuzufügen.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Die Fotomediathek wird verwendet, um Fotos zu einer Maßnahme hinzuzufügen.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:giessen_app/funktionen/fn_allgemein.dart';
 import 'package:giessen_app/funktionen/offline_sync_service.dart';
+import 'package:giessen_app/mobil/massnahmen_fotos_widget.dart';
 import 'package:intl/intl.dart';
 
 class MobileTourListeView extends StatefulWidget {
@@ -136,6 +137,9 @@ class _MobileTourListeViewState extends State<MobileTourListeView> {
     final String beschreibung = ort?['beschreibung_genau'] ?? '';
     final String taetigkeit = item['massnahmen']?['taetigkeiten']?['beschreibung_kurz'] ?? 'Gießen';
     final String auftrag = (item['massnahmen']?['auftragsnummer'] ?? '').toString();
+    final massnahmeId = (item['massnahme_id'] ?? item['massnahmen']?['id'])
+        .toString();
+    final fotos = List<String>.from(item['massnahmen']?['fotos'] ?? const []);
 
     showModalBottomSheet(
       context: context,
@@ -166,6 +170,8 @@ class _MobileTourListeViewState extends State<MobileTourListeView> {
             _detailRow(Icons.task_alt, "Aufgabe", taetigkeit, Colors.black, w),
             if (auftrag.isNotEmpty)
               _detailRow(Icons.assignment, "Auftrag", auftrag, Colors.blueGrey, w),
+            const SizedBox(height: 8),
+            MassnahmenFotosWidget(massnahmeId: massnahmeId, fotos: fotos),
             SizedBox(height: h * 0.04),
             if (!done) ...[
               SizedBox(

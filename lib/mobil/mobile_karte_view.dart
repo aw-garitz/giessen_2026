@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:giessen_app/funktionen/fn_allgemein.dart';
 import 'package:giessen_app/funktionen/offline_sync_service.dart';
+import 'package:giessen_app/mobil/massnahmen_fotos_widget.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:intl/intl.dart';
 
@@ -272,6 +273,9 @@ class _MobileKarteViewState extends State<MobileKarteView> {
         a['massnahmen']?['taetigkeiten']?['beschreibung_kurz'] ?? 'Pflege';
     final String auftrag = (a['massnahmen']?['auftragsnummer'] ?? '')
         .toString();
+    final massnahmeId = (a['massnahme_id'] ?? a['massnahmen']?['id'])
+        .toString();
+    final fotos = List<String>.from(a['massnahmen']?['fotos'] ?? const []);
     final String geplant = a['geplant_am'] != null
         ? DateFormat('dd.MM.yyyy').format(DateTime.parse(a['geplant_am']))
         : '---';
@@ -320,6 +324,8 @@ class _MobileKarteViewState extends State<MobileKarteView> {
             _infoItem(Icons.task_alt, "Aufgabe", taetigkeit),
             if (auftrag.isNotEmpty)
               _infoItem(Icons.assignment, "Auftrag", auftrag),
+            const SizedBox(height: 8),
+            MassnahmenFotosWidget(massnahmeId: massnahmeId, fotos: fotos),
             const SizedBox(height: 30),
             if (!erledigt) ...[
               SizedBox(

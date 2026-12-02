@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:giessen_app/funktionen/fn_allgemein.dart';
+import 'package:uuid/uuid.dart';
+
+const _massnahmenFotoBucket = 'massnahmen-fotos';
+const _maxFotoGroesse = 10 * 1024 * 1024;
 
 class MassnahmenView extends StatefulWidget {
   const MassnahmenView({super.key});
@@ -110,6 +115,83 @@ class _MassnahmenViewState extends State<MassnahmenView> {
     });
   }
 
+  String? _fotoMimeType(String dateiname) {
+    final extension = dateiname.split('.').last.toLowerCase();
+    return switch (extension) {
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      'heic' => 'image/heic',
+      'heif' => 'image/heif',
+      _ => null,
+    };
+  }
+
+  Future<List<String>> _speichereFotos({
+    required String massnahmeId,
+    required List<String> behalteneFotos,
+    required List<PlatformFile> neueFotos,
+  }) async {
+    final storage = supabase.storage.from(_massnahmenFotoBucket);
+    final hochgeladeneFotos = <String>[];
+
+    try {
+      for (final foto in neueFotos) {
+        final bytes = foto.bytes;
+        final mimeType = _fotoMimeType(foto.name);
+        if (bytes == null || mimeType == null) {
+          throw Exception(
+            'Die Datei „${foto.name}“ kann nicht gelesen werden.',
+          );
+        }
+
+        final extension = foto.name.split('.').last.toLowerCase();
+        final pfad = 'massnahmen/$massnahmeId/${const Uuid().v4()}.$extension';
+        await storage.uploadBinary(
+          pfad,
+          bytes,
+          fileOptions: FileOptions(contentType: mimeType),
+        );
+        hochgeladeneFotos.add(pfad);
+      }
+    } catch (e) {
+      if (hochgeladeneFotos.isNotEmpty) {
+        try {
+          await storage.remove(hochgeladeneFotos);
+        } catch (cleanupError) {
+          throw Exception(
+            'Foto-Upload fehlgeschlagen ($e). Bereits hochgeladene Fotos '
+            'konnten nicht aufgeräumt werden: $cleanupError',
+          );
+        }
+      }
+      rethrow;
+    }
+
+    final fotos = [...behalteneFotos, ...hochgeladeneFotos];
+    try {
+      await supabase
+          .from('massnahmen')
+          .update({'fotos': fotos})
+          .eq('id', massnahmeId);
+    } catch (e) {
+      if (hochgeladeneFotos.isNotEmpty) {
+        try {
+          await storage.remove(hochgeladeneFotos);
+        } catch (cleanupError) {
+          throw Exception(
+            'Foto-Pfade konnten nicht gespeichert werden ($e). Neu '
+            'hochgeladene Fotos konnten nicht aufgeräumt werden: $cleanupError',
+          );
+        }
+      }
+      rethrow;
+    }
+
+    return fotos;
+  }
+
   void _zeigeMassnahmenDialog({Map<String, dynamic>? item}) {
     final bool isEdit = item != null;
     dynamic selectedOrtId = item?['ort_id'];
@@ -127,6 +209,17 @@ class _MassnahmenViewState extends State<MassnahmenView> {
     final auftragnummerController = TextEditingController(
       text: item?['auftragsnummer'] ?? '',
     );
+    final bisherigeFotos = List<String>.from(item?['fotos'] ?? const []);
+    final behalteneFotos = List<String>.from(bisherigeFotos);
+    final neueFotos = <PlatformFile>[];
+    String? neuErstellteMassnahmeId;
+    final fotoUrls = <String, Future<String>>{
+      for (final pfad in bisherigeFotos)
+        pfad: supabase.storage
+            .from(_massnahmenFotoBucket)
+            .createSignedUrl(pfad, 3600),
+    };
+    bool wirdGespeichert = false;
 
     showDialog(
       context: context,
@@ -218,13 +311,155 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Fotos (${behalteneFotos.length + neueFotos.length})',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final pfad in behalteneFotos)
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          FutureBuilder<String>(
+                            future: fotoUrls[pfad],
+                            builder: (context, snapshot) => Container(
+                              width: 76,
+                              height: 76,
+                              color: Colors.black12,
+                              child: snapshot.hasError
+                                  ? const Icon(Icons.broken_image_outlined)
+                                  : snapshot.hasData
+                                  ? Image.network(
+                                      snapshot.data!,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => const Icon(
+                                        Icons.broken_image_outlined,
+                                      ),
+                                    )
+                                  : const Center(
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          Positioned(
+                            top: -8,
+                            right: -8,
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white,
+                              ),
+                              icon: const Icon(
+                                Icons.close,
+                                size: 18,
+                                color: Colors.red,
+                              ),
+                              onPressed: () => setDS(() {
+                                behalteneFotos.remove(pfad);
+                                fotoUrls.remove(pfad);
+                              }),
+                            ),
+                          ),
+                        ],
+                      ),
+                    for (final foto in neueFotos)
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Image.memory(
+                            foto.bytes!,
+                            width: 76,
+                            height: 76,
+                            fit: BoxFit.cover,
+                          ),
+                          Positioned(
+                            top: -8,
+                            right: -8,
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white,
+                              ),
+                              icon: const Icon(
+                                Icons.close,
+                                size: 18,
+                                color: Colors.red,
+                              ),
+                              onPressed: () =>
+                                  setDS(() => neueFotos.remove(foto)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          final result = await FilePicker.pickFiles(
+                            type: FileType.image,
+                            allowMultiple: true,
+                            withData: true,
+                          );
+                          if (!context.mounted || result == null) return;
+
+                          final gueltigeFotos = <PlatformFile>[];
+                          final fehler = <String>[];
+                          for (final foto in result.files) {
+                            if (_fotoMimeType(foto.name) == null) {
+                              fehler.add(
+                                '${foto.name}: Dateiformat nicht unterstützt',
+                              );
+                            } else if (foto.size > _maxFotoGroesse) {
+                              fehler.add('${foto.name}: größer als 10 MB');
+                            } else if (foto.bytes == null) {
+                              fehler.add(
+                                '${foto.name}: Datei konnte nicht gelesen werden',
+                              );
+                            } else {
+                              gueltigeFotos.add(foto);
+                            }
+                          }
+                          if (gueltigeFotos.isNotEmpty) {
+                            setDS(() => neueFotos.addAll(gueltigeFotos));
+                          }
+                          if (fehler.isNotEmpty && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(fehler.join('\n'))),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Fotos konnten nicht ausgewählt werden: $e',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: const Text('Fotos hinzufügen'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 SwitchListTile(
                   title: const Text("Maßnahme beendet"),
                   subtitle: const Text(
                     "Deaktiviert die Planung und blendet die Tour für Fahrer aus.",
                   ),
                   value: beendet,
-                  activeColor: Colors.red,
+                  activeThumbColor: Colors.red,
                   onChanged: (val) => setDS(() => beendet = val),
                 ),
               ],
@@ -232,7 +467,7 @@ class _MassnahmenViewState extends State<MassnahmenView> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: wirdGespeichert ? null : () => Navigator.pop(ctx),
               child: const Text("Abbruch"),
             ),
             ElevatedButton(
@@ -241,10 +476,13 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () async {
-                if (selectedOrtId == null || selectedTaetigkeitId == null) {
+                if (wirdGespeichert ||
+                    selectedOrtId == null ||
+                    selectedTaetigkeitId == null) {
                   return;
                 }
 
+                setDS(() => wirdGespeichert = true);
                 try {
                   final massnahmeData = {
                     'ort_id': selectedOrtId,
@@ -273,6 +511,12 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                         .from('massnahmen')
                         .update(massnahmeData)
                         .eq('id', mId);
+                  } else if (neuErstellteMassnahmeId != null) {
+                    mId = neuErstellteMassnahmeId!;
+                    await supabase
+                        .from('massnahmen')
+                        .update(massnahmeData)
+                        .eq('id', mId);
                   } else {
                     final res = await supabase
                         .from('massnahmen')
@@ -280,6 +524,55 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                         .select()
                         .single();
                     mId = res['id'].toString();
+                    neuErstellteMassnahmeId = mId;
+                  }
+
+                  final zuEntfernendeFotos = bisherigeFotos
+                      .where((pfad) => !behalteneFotos.contains(pfad))
+                      .toList();
+                  final gespeicherteFotos = await _speichereFotos(
+                    massnahmeId: mId,
+                    behalteneFotos: behalteneFotos,
+                    neueFotos: neueFotos,
+                  );
+                  setDS(() {
+                    bisherigeFotos
+                      ..clear()
+                      ..addAll(gespeicherteFotos);
+                    behalteneFotos
+                      ..clear()
+                      ..addAll(gespeicherteFotos);
+                    neueFotos.clear();
+                    fotoUrls
+                      ..clear()
+                      ..addEntries(
+                        gespeicherteFotos.map(
+                          (pfad) => MapEntry(
+                            pfad,
+                            supabase.storage
+                                .from(_massnahmenFotoBucket)
+                                .createSignedUrl(pfad, 3600),
+                          ),
+                        ),
+                      );
+                  });
+                  if (zuEntfernendeFotos.isNotEmpty) {
+                    try {
+                      await supabase.storage
+                          .from(_massnahmenFotoBucket)
+                          .remove(zuEntfernendeFotos);
+                    } catch (e) {
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Fotos gespeichert, alte Dateien konnten aber '
+                              'nicht entfernt werden: $e',
+                            ),
+                          ),
+                        );
+                      }
+                    }
                   }
 
                   if (beendet) {
@@ -300,23 +593,31 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                     );
                   }
 
-                  if (mounted) {
+                  if (ctx.mounted) {
                     Navigator.of(ctx).pop();
                   }
                   if (mounted) {
                     await _loadAllData();
                   }
                 } catch (e) {
-                  if (mounted) {
+                  if (ctx.mounted) {
                     ScaffoldMessenger.of(
-                      context,
+                      ctx,
                     ).showSnackBar(SnackBar(content: Text("Fehler: $e")));
+                  }
+                } finally {
+                  if (ctx.mounted) {
+                    setDS(() => wirdGespeichert = false);
                   }
                 }
               },
-              child: Text(
-                isEdit ? "Update & Neu Planen" : "Speichern & Planen",
-              ),
+              child: wirdGespeichert
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(isEdit ? "Update & Neu Planen" : "Speichern & Planen"),
             ),
           ],
         ),
@@ -344,14 +645,46 @@ class _MassnahmenViewState extends State<MassnahmenView> {
         ],
       ),
     );
-    if (confirm == true) {
-      await supabase
-          .from('ausfuehrung')
-          .delete()
-          .eq('massnahme_id', id)
-          .eq('erledigt', false);
-      await supabase.from('massnahmen').delete().eq('id', id);
-      _loadAllData();
+    if (confirm == true && mounted) {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        final result = await supabase
+            .from('massnahmen')
+            .select('fotos')
+            .eq('id', id)
+            .single();
+        final fotos = List<String>.from(result['fotos'] ?? const []);
+
+        await supabase
+            .from('ausfuehrung')
+            .delete()
+            .eq('massnahme_id', id)
+            .eq('erledigt', false);
+        await supabase.from('massnahmen').delete().eq('id', id);
+
+        if (fotos.isNotEmpty) {
+          try {
+            await supabase.storage.from(_massnahmenFotoBucket).remove(fotos);
+          } catch (e) {
+            if (mounted) {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Maßnahme gelöscht, aber Fotos konnten nicht entfernt werden: $e',
+                  ),
+                ),
+              );
+            }
+          }
+        }
+        await _loadAllData();
+      } catch (e) {
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(content: Text('Fehler beim Löschen: $e')),
+          );
+        }
+      }
     }
   }
 
@@ -417,6 +750,7 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                       final m = _filteredMassnahmen[i];
                       final ort = m['orte'];
                       final bool beendet = m['beendet'] ?? false;
+                      final fotoAnzahl = (m['fotos'] as List?)?.length ?? 0;
 
                       final bool istEingeplant = m['end_datum'] != null;
                       final bool hatRealesEnde = m['reales_end_datum'] != null;
@@ -461,6 +795,11 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
+                              if (fotoAnzahl > 0)
+                                Text(
+                                  "Fotos: $fotoAnzahl",
+                                  style: const TextStyle(fontSize: 11),
+                                ),
                               if ((m['auftragsnummer'] ?? '')
                                   .toString()
                                   .isNotEmpty)
@@ -475,12 +814,14 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                                 beendet
                                     ? "STATUS: BEENDET"
                                     : (hatRealesEnde
-                                        ? "Abschluss: ${DateFormat('dd.MM.yyyy').format(DateTime.parse(m['reales_end_datum']))}"
-                                        : "kein Ende festgelegt"),
+                                          ? "Abschluss: ${DateFormat('dd.MM.yyyy').format(DateTime.parse(m['reales_end_datum']))}"
+                                          : "kein Ende festgelegt"),
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: beendet ? Colors.red : Colors.black54,
-                                  fontWeight: beendet ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight: beendet
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                 ),
                               ),
                             ],
