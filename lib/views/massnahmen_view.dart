@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:giessen_app/funktionen/fn_allgemein.dart';
 import 'package:uuid/uuid.dart';
+import 'package:giessen_app/views/massnahmen_foto_viewer.dart';
 
 const _massnahmenFotoBucket = 'massnahmen-fotos';
 const _maxFotoGroesse = 10 * 1024 * 1024;
@@ -327,27 +328,34 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          FutureBuilder<String>(
-                            future: fotoUrls[pfad],
-                            builder: (context, snapshot) => Container(
-                              width: 76,
-                              height: 76,
-                              color: Colors.black12,
-                              child: snapshot.hasError
-                                  ? const Icon(Icons.broken_image_outlined)
-                                  : snapshot.hasData
-                                  ? Image.network(
-                                      snapshot.data!,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                        Icons.broken_image_outlined,
+                          GestureDetector(
+                            onTap: () => zeigeMassnahmenFotoViewer(
+                              context: context,
+                              fotoPfade: behalteneFotos,
+                              startIndex: behalteneFotos.indexOf(pfad),
+                            ),
+                            child: FutureBuilder<String>(
+                              future: fotoUrls[pfad],
+                              builder: (context, snapshot) => Container(
+                                width: 76,
+                                height: 76,
+                                color: Colors.black12,
+                                child: snapshot.hasError
+                                    ? const Icon(Icons.broken_image_outlined)
+                                    : snapshot.hasData
+                                    ? Image.network(
+                                        snapshot.data!,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => const Icon(
+                                          Icons.broken_image_outlined,
+                                        ),
+                                      )
+                                    : const Center(
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
                                       ),
-                                    )
-                                  : const Center(
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
+                              ),
                             ),
                           ),
                           Positioned(

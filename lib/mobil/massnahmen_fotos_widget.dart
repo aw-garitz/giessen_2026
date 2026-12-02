@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:giessen_app/views/massnahmen_foto_viewer.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -262,26 +263,34 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    FutureBuilder<String>(
-                      future: _fotoUrls[pfad],
-                      builder: (context, snapshot) => Container(
-                        width: 76,
-                        height: 76,
-                        color: Colors.black12,
-                        child: snapshot.hasData
-                            ? Image.network(
-                                snapshot.data!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const Icon(Icons.broken_image_outlined),
-                              )
-                            : snapshot.hasError
-                            ? const Icon(Icons.broken_image_outlined)
-                            : const Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                    GestureDetector(
+                      onTap: () => zeigeMassnahmenFotoViewer(
+                        context: context,
+                        fotoPfade: _fotos,
+                        startIndex: index,
+                      ),
+                      child: FutureBuilder<String>(
+                        future: _fotoUrls[pfad],
+                        builder: (context, snapshot) => Container(
+                          width: 76,
+                          height: 76,
+                          color: Colors.black12,
+                          child: snapshot.hasData
+                              ? Image.network(
+                                  snapshot.data!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.broken_image_outlined,
+                                  ),
+                                )
+                              : snapshot.hasError
+                              ? const Icon(Icons.broken_image_outlined)
+                              : const Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
                     ),
                     Positioned(
