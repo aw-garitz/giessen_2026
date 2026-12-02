@@ -4,7 +4,7 @@ const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
 const RESOURCES = {"favicon.png": "5dcef449791fa27946b3d35ad8803796",
-"flutter_bootstrap.js": "ae5f38ff2888453321d5ef7d4edca75e",
+"flutter_bootstrap.js": "d0f9ceff0dc062adb8c73dde3a6d1fe3",
 "assets/packages/flutter_map/lib/assets/flutter_map_logo.png": "208d63cc917af9713fc9572bd5c09362",
 "assets/packages/cupertino_icons/assets/CupertinoIcons.ttf": "33b7d9392238c04c131b6ce224e13711",
 "assets/FontManifest.json": "dc3d03800ccca4601324923c0b1d6d57",
@@ -17,7 +17,7 @@ const RESOURCES = {"favicon.png": "5dcef449791fa27946b3d35ad8803796",
 "assets/shaders/ink_sparkle.frag": "ecc85a2e95f5e9f53123dcaf8cb9b6ce",
 "index.html": "fce1693126ed5d93c5e90627fbfcd25d",
 "/": "fce1693126ed5d93c5e90627fbfcd25d",
-"main.dart.js": "bba1195c6e2cbc27233bf66783c270bf",
+"main.dart.js": "006147bdc3c69e2afca387221edbdb0b",
 "404.html": "8d5cab2b91d3149ffbed2d76f05711d0",
 "version.json": "7a20981e2cf3d70a46cf181eaf103613",
 "manifest.json": "73a98e1a28deeb97816d1d7ea7e80a49",
