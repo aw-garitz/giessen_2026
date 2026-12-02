@@ -43,6 +43,22 @@ class _MassnahmenViewState extends State<MassnahmenView> {
     super.dispose();
   }
 
+  String _sortiertext(dynamic wert) {
+    return (wert?.toString() ?? '')
+        .toLowerCase()
+        .replaceAll('ä', 'ae')
+        .replaceAll('ö', 'oe')
+        .replaceAll('ü', 'ue')
+        .replaceAll('ß', 'ss');
+  }
+
+  String _ortDropdownText(dynamic ort) {
+    final hnr = ort['hausnummer'];
+    final displayHnr = (hnr == null || hnr == 'null') ? '' : ' $hnr';
+    return '${ort['strassen']?['name'] ?? ''}$displayHnr - '
+        '${ort['beschreibung_genau'] ?? ''}';
+  }
+
   Future<void> _loadAllData() async {
     if (!mounted) return;
 
@@ -66,6 +82,25 @@ class _MassnahmenViewState extends State<MassnahmenView> {
         supabase.from('fahrzeuge').select('kennzeichen, bezeichnung'),
       ]);
 
+      final orte = List<dynamic>.from(results[1])
+        ..sort(
+          (a, b) => _sortiertext(_ortDropdownText(a)).compareTo(
+            _sortiertext(_ortDropdownText(b)),
+          ),
+        );
+      final taetigkeiten = List<dynamic>.from(results[2])
+        ..sort(
+          (a, b) => _sortiertext(a['beschreibung_kurz']).compareTo(
+            _sortiertext(b['beschreibung_kurz']),
+          ),
+        );
+      final fahrzeuge = List<dynamic>.from(results[3])
+        ..sort(
+          (a, b) => _sortiertext(a['kennzeichen']).compareTo(
+            _sortiertext(b['kennzeichen']),
+          ),
+        );
+
       setState(() {
         _allMassnahmen = results[0];
         _allMassnahmen.sort((a, b) {
@@ -75,9 +110,9 @@ class _MassnahmenViewState extends State<MassnahmenView> {
         });
 
         _filteredMassnahmen = List.from(_allMassnahmen);
-        _orte = results[1];
-        _taetigkeiten = results[2];
-        _fahrzeuge = results[3];
+        _orte = orte;
+        _taetigkeiten = taetigkeiten;
+        _fahrzeuge = fahrzeuge;
         _isLoading = false;
       });
 
@@ -231,15 +266,9 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: "Ort / Baum"),
                   items: _orte.map((o) {
-                    final hnr = o['hausnummer'];
-                    final displayHnr = (hnr == null || hnr == 'null')
-                        ? ""
-                        : " $hnr";
                     return DropdownMenuItem<dynamic>(
                       value: o['id'],
-                      child: Text(
-                        "${o['strassen']?['name'] ?? ''}$displayHnr - ${o['beschreibung_genau'] ?? ''}",
-                      ),
+                      child: Text(_ortDropdownText(o)),
                     );
                   }).toList(),
                   onChanged: (val) => setDS(() => selectedOrtId = val),
