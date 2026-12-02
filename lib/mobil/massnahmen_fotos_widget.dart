@@ -25,7 +25,6 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
   final _supabase = Supabase.instance.client;
   final _picker = ImagePicker();
   late final List<String> _fotos;
-  final Map<String, Future<String>> _fotoUrls = {};
   bool _isBusy = false;
   bool _isLoading = true;
   String? _ladeFehler;
@@ -34,9 +33,6 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
   void initState() {
     super.initState();
     _fotos = List<String>.from(widget.fotos);
-    for (final foto in _fotos) {
-      _fotoUrls[foto] = _signierteUrl(foto);
-    }
     _ladeAktuelleFotos();
   }
 
@@ -54,11 +50,6 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
         _fotos
           ..clear()
           ..addAll(aktuelleFotos);
-        _fotoUrls
-          ..clear()
-          ..addEntries(
-            aktuelleFotos.map((foto) => MapEntry(foto, _signierteUrl(foto))),
-          );
         _isLoading = false;
       });
     } catch (e) {
@@ -68,10 +59,6 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
         _isLoading = false;
       });
     }
-  }
-
-  Future<String> _signierteUrl(String pfad) {
-    return _supabase.storage.from(_fotoBucket).createSignedUrl(pfad, 3600);
   }
 
   String? _mimeType(String name) {
@@ -171,9 +158,6 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
     if (!mounted) return;
     setState(() {
       _fotos.addAll(hochgeladenePfade);
-      for (final pfad in hochgeladenePfade) {
-        _fotoUrls[pfad] = _signierteUrl(pfad);
-      }
     });
   }
 
@@ -207,7 +191,6 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
           _fotos
             ..clear()
             ..addAll(neueFotos);
-          _fotoUrls.remove(pfad);
         });
       }
     } catch (e) {
@@ -263,35 +246,10 @@ class _MassnahmenFotosWidgetState extends State<MassnahmenFotosWidget> {
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    GestureDetector(
-                      onTap: () => zeigeMassnahmenFotoViewer(
-                        context: context,
-                        fotoPfade: _fotos,
-                        startIndex: index,
-                      ),
-                      child: FutureBuilder<String>(
-                        future: _fotoUrls[pfad],
-                        builder: (context, snapshot) => Container(
-                          width: 76,
-                          height: 76,
-                          color: Colors.black12,
-                          child: snapshot.hasData
-                              ? Image.network(
-                                  snapshot.data!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(
-                                    Icons.broken_image_outlined,
-                                  ),
-                                )
-                              : snapshot.hasError
-                              ? const Icon(Icons.broken_image_outlined)
-                              : const Center(
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                        ),
-                      ),
+                    MassnahmenFotoMiniatur(
+                      key: ValueKey(pfad),
+                      fotoPfade: _fotos,
+                      index: index,
                     ),
                     Positioned(
                       top: -8,

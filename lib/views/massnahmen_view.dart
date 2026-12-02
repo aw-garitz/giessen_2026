@@ -214,12 +214,6 @@ class _MassnahmenViewState extends State<MassnahmenView> {
     final behalteneFotos = List<String>.from(bisherigeFotos);
     final neueFotos = <PlatformFile>[];
     String? neuErstellteMassnahmeId;
-    final fotoUrls = <String, Future<String>>{
-      for (final pfad in bisherigeFotos)
-        pfad: supabase.storage
-            .from(_massnahmenFotoBucket)
-            .createSignedUrl(pfad, 3600),
-    };
     bool wirdGespeichert = false;
 
     showDialog(
@@ -328,35 +322,10 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          GestureDetector(
-                            onTap: () => zeigeMassnahmenFotoViewer(
-                              context: context,
-                              fotoPfade: behalteneFotos,
-                              startIndex: behalteneFotos.indexOf(pfad),
-                            ),
-                            child: FutureBuilder<String>(
-                              future: fotoUrls[pfad],
-                              builder: (context, snapshot) => Container(
-                                width: 76,
-                                height: 76,
-                                color: Colors.black12,
-                                child: snapshot.hasError
-                                    ? const Icon(Icons.broken_image_outlined)
-                                    : snapshot.hasData
-                                    ? Image.network(
-                                        snapshot.data!,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) => const Icon(
-                                          Icons.broken_image_outlined,
-                                        ),
-                                      )
-                                    : const Center(
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      ),
-                              ),
-                            ),
+                          MassnahmenFotoMiniatur(
+                            key: ValueKey(pfad),
+                            fotoPfade: behalteneFotos,
+                            index: behalteneFotos.indexOf(pfad),
                           ),
                           Positioned(
                             top: -8,
@@ -373,7 +342,6 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                               ),
                               onPressed: () => setDS(() {
                                 behalteneFotos.remove(pfad);
-                                fotoUrls.remove(pfad);
                               }),
                             ),
                           ),
@@ -551,18 +519,6 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                       ..clear()
                       ..addAll(gespeicherteFotos);
                     neueFotos.clear();
-                    fotoUrls
-                      ..clear()
-                      ..addEntries(
-                        gespeicherteFotos.map(
-                          (pfad) => MapEntry(
-                            pfad,
-                            supabase.storage
-                                .from(_massnahmenFotoBucket)
-                                .createSignedUrl(pfad, 3600),
-                          ),
-                        ),
-                      );
                   });
                   if (zuEntfernendeFotos.isNotEmpty) {
                     try {
@@ -758,7 +714,9 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                       final m = _filteredMassnahmen[i];
                       final ort = m['orte'];
                       final bool beendet = m['beendet'] ?? false;
-                      final fotoAnzahl = (m['fotos'] as List?)?.length ?? 0;
+                      final fotoPfade = List<String>.from(
+                        m['fotos'] ?? const [],
+                      );
 
                       final bool istEingeplant = m['end_datum'] != null;
                       final bool hatRealesEnde = m['reales_end_datum'] != null;
@@ -803,11 +761,29 @@ class _MassnahmenViewState extends State<MassnahmenView> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              if (fotoAnzahl > 0)
+                              if (fotoPfade.isNotEmpty) ...[
                                 Text(
-                                  "Fotos: $fotoAnzahl",
+                                  "Fotos (${fotoPfade.length})",
                                   style: const TextStyle(fontSize: 11),
                                 ),
+                                const SizedBox(height: 6),
+                                SizedBox(
+                                  height: 56,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: fotoPfade.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(width: 8),
+                                    itemBuilder: (context, index) =>
+                                        MassnahmenFotoMiniatur(
+                                          key: ValueKey(fotoPfade[index]),
+                                          fotoPfade: fotoPfade,
+                                          index: index,
+                                          size: 56,
+                                        ),
+                                  ),
+                                ),
+                              ],
                               if ((m['auftragsnummer'] ?? '')
                                   .toString()
                                   .isNotEmpty)

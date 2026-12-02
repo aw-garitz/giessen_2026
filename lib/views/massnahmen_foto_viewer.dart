@@ -67,6 +67,85 @@ Future<void> zeigeMassnahmenFotoViewer({
   );
 }
 
+class MassnahmenFotoMiniatur extends StatefulWidget {
+  const MassnahmenFotoMiniatur({
+    super.key,
+    required this.fotoPfade,
+    required this.index,
+    this.size = 76,
+  });
+
+  final List<String> fotoPfade;
+  final int index;
+  final double size;
+
+  @override
+  State<MassnahmenFotoMiniatur> createState() => _MassnahmenFotoMiniaturState();
+}
+
+class _MassnahmenFotoMiniaturState extends State<MassnahmenFotoMiniatur> {
+  late String _pfad;
+  late Future<String> _fotoUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _pfad = widget.fotoPfade[widget.index];
+    _fotoUrl = _signierteUrl(_pfad);
+  }
+
+  @override
+  void didUpdateWidget(covariant MassnahmenFotoMiniatur oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final pfad = widget.fotoPfade[widget.index];
+    if (pfad != _pfad) {
+      _pfad = pfad;
+      _fotoUrl = _signierteUrl(pfad);
+    }
+  }
+
+  Future<String> _signierteUrl(String pfad) => Supabase.instance.client.storage
+      .from(_fotoBucket)
+      .createSignedUrl(pfad, 3600);
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: InkWell(
+          onTap: () => zeigeMassnahmenFotoViewer(
+            context: context,
+            fotoPfade: widget.fotoPfade,
+            startIndex: widget.index,
+          ),
+          child: FutureBuilder<String>(
+            future: _fotoUrl,
+            builder: (context, snapshot) => Container(
+              width: widget.size,
+              height: widget.size,
+              color: Colors.black12,
+              child: snapshot.hasError
+                  ? const Icon(Icons.broken_image_outlined)
+                  : snapshot.hasData
+                  ? Image.network(
+                      snapshot.data!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.broken_image_outlined),
+                    )
+                  : const Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MassnahmenFotoViewer extends StatefulWidget {
   const _MassnahmenFotoViewer({
     required this.fotoUrls,
